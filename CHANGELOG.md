@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.5.11
+
+### 规范修复
+
+- 移除 `main.py` 中对 Python 内置 `logging` 模块的回退导入，仅从 `astrbot.api` 导入 `logger`，满足 AstrBot 插件市场规范检查要求。
+
 ## 0.5.10
 
 ### AstrBot 4.30.0 适配

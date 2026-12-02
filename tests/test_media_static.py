@@ -48,11 +48,11 @@ class MediaSettingsTest(unittest.TestCase):
         self.assertIn("requestChunkedCancellation", app)
 
     def test_current_versions_are_consistent(self):
-        self.assertIn('VERSION = "0.5.10"', (ROOT / "palette/constants.py").read_text())
-        self.assertIn('version: "0.5.10"', (ROOT / "metadata.yaml").read_text())
-        self.assertIn("当前版本：`0.5.10`", (ROOT / "README.md").read_text())
-        self.assertIn("## 0.5.10", (ROOT / "CHANGELOG.md").read_text())
-        self.assertTrue((ROOT / "changelogs/v0.5.10.md").is_file())
+        self.assertIn('VERSION = "0.5.11"', (ROOT / "palette/constants.py").read_text())
+        self.assertIn('version: "0.5.11"', (ROOT / "metadata.yaml").read_text())
+        self.assertIn("当前版本：`0.5.11`", (ROOT / "README.md").read_text())
+        self.assertIn("## 0.5.11", (ROOT / "CHANGELOG.md").read_text())
+        self.assertTrue((ROOT / "changelogs/v0.5.11.md").is_file())
 
     def test_new_javascript_modules_parse(self):
         for path in (
