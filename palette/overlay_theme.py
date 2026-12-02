@@ -15,7 +15,7 @@ from .glass import backdrop_filter_lines, build_glass_tokens
 _OVERLAY = "html.astrbot-palette-active .v-overlay-container"
 # 模型选择菜单已有专用玻璃规则（含内部列表透明与吸顶标题），不重复接管。
 _NOT_PROVIDER_MENU = ":not(.provider-menu-card):not(.provider-source-menu)"
-_MENU_RADIUS = "14px"
+_MENU_RADIUS = "var(--astrbot-radius-menu, 14px)"
 
 
 def _join(selectors: list[str]) -> str:
@@ -34,7 +34,7 @@ def build_overlay_css(stats_card_blur: int) -> str:
         f"{_OVERLAY} .v-menu > .v-overlay__content > .v-sheet{_NOT_PROVIDER_MENU}",
     ]
     # 下拉与菜单的外层容器：原生只有 4px 直角，且 v-select 等容器自带
-    # overflow: hidden，不一起改圆角会把内部 14px 的圆角裁成直角。
+    # overflow: hidden，不一起改圆角会把内部菜单的圆角裁成直角。
     menu_shells = [
         f"{_OVERLAY} .v-menu > .v-overlay__content:has(> {child})"
         ":not(:has(> .provider-menu-card)):not(:has(> .provider-source-menu))"
@@ -54,6 +54,14 @@ def build_overlay_css(stats_card_blur: int) -> str:
     # 常规弹窗规则还会给标题条、正文区和按钮区各染一层底色，外壳透明后这三块
     # 会重新拼出一个灰框，这几类弹窗需要连同三块一起清掉。
     regular_title = ":has(> .v-card-title.text-h3.pa-4.pb-0.pl-6)"
+    regular_dialog = (
+        f"{_OVERLAY} .v-dialog .v-card:not(:has([class*='markdown']))"
+        f"{regular_title}"
+    )
+    regular_parts = [
+        f"{regular_dialog} > {part}"
+        for part in (".v-card-title", ".v-card-text", ".v-card-actions")
+    ]
     titled_dialogs = [
         f"{_OVERLAY} .v-dialog .v-card:has(.system-prompt-content){regular_title}",
         # 未来任务的「新建任务」与「支持的消息平台」弹窗共用的外壳类。
@@ -81,7 +89,7 @@ def build_overlay_css(stats_card_blur: int) -> str:
             f"  background-color: {tokens.floating_surface} !important;",
             f"  border: 1px solid {tokens.floating_border} !important;",
             f"  box-shadow: {tokens.floating_shadow} !important;",
-            # 与管理行为页的切换条、筛选框统一为 14px 圆角。
+            # 跟随 AstrBot 菜单圆角变量，旧版没有该变量时回退 14px。
             f"  border-radius: {_MENU_RADIUS} !important;",
             *backdrop_filter_lines(blur),
             "}",
@@ -111,6 +119,16 @@ def build_overlay_css(stats_card_blur: int) -> str:
             "  background: transparent !important;",
             "  background-color: transparent !important;",
             "  box-shadow: none !important;",
+            "}",
+            "",
+            # 所有非 Markdown 常规弹窗（包括 4.30 映射与分组弹窗）统一只保留
+            # 外层染色，内层标题、正文和按钮区透明，避免界面底色大于 0 时叠灰。
+            _join(regular_parts) + " {",
+            "  background: transparent !important;",
+            "  background-color: transparent !important;",
+            "  box-shadow: none !important;",
+            "  backdrop-filter: none !important;",
+            "  -webkit-backdrop-filter: none !important;",
             "}",
             "",
             # 人格表单的「预设对话」折叠面板原生是实色 surface，弹窗外壳透明后会

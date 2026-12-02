@@ -1509,6 +1509,11 @@ class PalettePlugin(Star):
     async def _build_token_stats(self, days: int) -> dict[str, Any]:
         from astrbot.core.db.po import ProviderStat
 
+        try:
+            from astrbot.core.db.chat_usage import chat_usage
+        except ImportError:
+            chat_usage = None
+
         db = self.context.get_db()
         local_tz = datetime.now().astimezone().tzinfo or timezone.utc
         now_local = datetime.now(local_tz)
@@ -1517,18 +1522,23 @@ class PalettePlugin(Star):
             second=0,
             microsecond=0,
         )
-        query_start_utc = range_start_local.astimezone(timezone.utc)
+        query_start_utc = range_start_local.astimezone(timezone.utc).replace(tzinfo=None)
+        source = chat_usage.c if chat_usage is not None else ProviderStat
+        query = select(
+            source.provider_id,
+            source.provider_model,
+            source.token_input_other,
+            source.token_input_cached,
+            source.token_output,
+        ).where(source.created_at >= query_start_utc)
+        if chat_usage is None:
+            query = query.where(ProviderStat.agent_type == "internal")
 
         async with db.get_db() as session:
             result = await session.execute(
-                select(ProviderStat)
-                .where(
-                    ProviderStat.agent_type == "internal",
-                    ProviderStat.created_at >= query_start_utc,
-                )
-                .order_by(col(ProviderStat.created_at).desc())
+                query.order_by(col(source.created_at).desc())
             )
-            records = result.scalars().all()
+            records = result.all()
 
         totals = self._empty_token_totals()
         models: dict[str, dict[str, Any]] = defaultdict(self._empty_model_token_row)

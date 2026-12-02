@@ -4,12 +4,13 @@ import re
 from typing import Any
 
 from .attached_dialog_theme import build_attached_dialog_css
-from .chat_theme import build_chat_theme_css
+from .chat_theme import build_chat_theme_css, build_chat_workbench_theme_css
 from .console_theme import build_console_css
 from .constants import VERSION
 from .glass import NOT_COLORED, build_glass_tokens
 from .glass import backdrop_filter_lines as _backdrop_filter_lines
 from .overlay_theme import build_overlay_css
+from .overview_theme import build_overview_theme_css
 from .page_glass_theme import build_page_glass_css
 from .selector_dialog_theme import build_selector_dialog_css
 from .trace_theme import build_trace_css
@@ -196,6 +197,8 @@ def build_theme_css(config: dict[str, Any]) -> str:
             "",
             _dashboard_shell_css(),
             "",
+            _config_workspace_shell_css(stats_card_blur),
+            "",
             _layout_frame_css(),
             "",
             _sidebar_navigation_css(),
@@ -228,6 +231,8 @@ def build_theme_css(config: dict[str, Any]) -> str:
             "",
             build_page_glass_css(stats_card_blur),
             "",
+            build_overview_theme_css(stats_card_blur),
+            "",
             build_overlay_css(stats_card_blur),
             "",
             build_selector_dialog_css(stats_card_blur),
@@ -239,6 +244,8 @@ def build_theme_css(config: dict[str, Any]) -> str:
             build_trace_css(stats_card_blur),
             "",
             build_chat_theme_css(),
+            "",
+            build_chat_workbench_theme_css(stats_card_blur),
             "",
             _readability_css(text_effect, icon_effect),
             "",
@@ -262,9 +269,12 @@ def sanitize_advanced_css(value: Any) -> str:
 
 
 def _floating_scrollbar_css() -> str:
-    thumb = (
-        "rgba(var(--v-theme-primary), "
-        "calc(0.42 + var(--astrbot-palette-surface-opacity, 0) * 0.18))"
+    thumb_alpha = "(0.42 + var(--astrbot-palette-surface-opacity, 0) * 0.18)"
+    thumb = f"rgba(var(--v-theme-primary), calc({thumb_alpha}))"
+    # 淡隐变量属于各滚动容器，只在实际滑块颜色里计算，不能烘进根节点变量。
+    thumb_faded = (
+        f"rgba(var(--v-theme-primary), "
+        f"calc({thumb_alpha} * var(--astrbot-scrollbar-opacity, 1)))"
     )
     thumb_hover = (
         "rgba(var(--v-theme-primary), "
@@ -305,17 +315,18 @@ def _floating_scrollbar_css() -> str:
             "@supports not selector(::-webkit-scrollbar) {",
             "  html.astrbot-palette-active,",
             "  html.astrbot-palette-active * {",
-            "    scrollbar-color: var(--astrbot-scrollbar-thumb) transparent !important;",
+            f"    scrollbar-color: {thumb_faded} transparent !important;",
             "  }",
             "}",
             "",
             # 上游单独设了 scrollbar-width: thin 的区域在 Chromium 下本就不读 webkit
             # 样式，必须保留颜色，否则会露出浏览器默认的灰色轨道：聊天输入框与已发送
-            # 消息的附件条、添加供应商弹窗的内容区。
+            # 消息的附件条、添加供应商弹窗的内容区，以及 4.30 的供应商配置正文。
             "html.astrbot-palette-active .attachments-preview,",
             "html.astrbot-palette-active .sent-attachments,",
-            "html.astrbot-palette-active .source-dialog__body {",
-            "  scrollbar-color: var(--astrbot-scrollbar-thumb) transparent !important;",
+            "html.astrbot-palette-active .source-dialog__body,",
+            "html.astrbot-palette-active .provider-config-body {",
+            f"  scrollbar-color: {thumb_faded} transparent !important;",
             "}",
             "",
             "html.astrbot-palette-active::-webkit-scrollbar,",
@@ -339,11 +350,11 @@ def _floating_scrollbar_css() -> str:
             "",
             "html.astrbot-palette-active::-webkit-scrollbar-thumb,",
             "html.astrbot-palette-active *::-webkit-scrollbar-thumb {",
-            "  background-color: var(--astrbot-scrollbar-thumb) !important;",
+            f"  background-color: {thumb_faded} !important;",
             "  background-clip: border-box !important;",
             "  border: 0 !important;",
             "  border-radius: 999px !important;",
-            "  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important;",
+            "  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, calc(0.16 * var(--astrbot-scrollbar-opacity, 1))) !important;",
             "  min-height: 48px !important;",
             "}",
             "",
@@ -814,6 +825,55 @@ def _dashboard_shell_css() -> str:
             "  box-shadow: none !important;",
             "  backdrop-filter: none !important;",
             f"  border-color: {border} !important;",
+            "}",
+        ]
+    )
+
+
+def _config_workspace_shell_css(stats_card_blur: int) -> str:
+    blur = max(0, min(40, stats_card_blur))
+    tokens = build_glass_tokens(blur)
+    shell = "html.astrbot-palette-active #app .v-main .config-workspace-shell"
+    header = f"{shell} > .config-toolbar-header"
+    return "\n".join(
+        [
+            f"{shell} {{",
+            "  background: transparent !important;",
+            "  background-color: transparent !important;",
+            "}",
+            "",
+            f"{header} {{",
+            f"  background: {tokens.surface} !important;",
+            f"  background-color: {tokens.surface} !important;",
+            f"  border: 1px solid {tokens.border} !important;",
+            "  border-radius: 18px !important;",
+            f"  box-shadow: {tokens.shadow} !important;",
+            "  padding: 12px 18px !important;",
+            *_backdrop_filter_lines(blur),
+            "}",
+            "",
+            f"{header} .config-toolbar {{",
+            "  background: transparent !important;",
+            "  background-color: transparent !important;",
+            "  box-shadow: none !important;",
+            "  backdrop-filter: none !important;",
+            "  -webkit-backdrop-filter: none !important;",
+            "}",
+            "",
+            f"{header} .config-toolbar-separator {{",
+            "  margin-top: 0 !important;",
+            "  background: transparent !important;",
+            "  background-color: transparent !important;",
+            "  border-color: transparent !important;",
+            "  box-shadow: none !important;",
+            "  backdrop-filter: none !important;",
+            "  -webkit-backdrop-filter: none !important;",
+            "}",
+            "",
+            "@media (max-width: 720px) {",
+            f"  {header} {{",
+            "    padding: 12px !important;",
+            "  }",
             "}",
         ]
     )

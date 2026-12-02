@@ -751,11 +751,12 @@ class ConfigToolbarSeparatorTest(unittest.TestCase):
                 self.assertNotIn("100vw", body)
 
     def test_separator_rule_scoped_to_config_panel(self) -> None:
-        # 全局 .v-divider 染色规则保留，但分隔线收窄只允许作用于配置面板
+        # 全局 .v-divider 染色规则保留，但旧版通栏分隔线的几何收窄只允许作用于
+        # 配置面板；4.30 外移工具栏的颜色规则不参与这套旧几何处理。
         css = _css()
         for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
-            selectors = match.group(1)
-            if "config-toolbar-separator" in selectors:
+            selectors, body = match.group(1), match.group(2)
+            if "config-toolbar-separator" in selectors and "width:" in body:
                 self.assertIn(".config-panel", selectors)
 
 
@@ -1823,6 +1824,23 @@ class McpBatchSelectionTest(unittest.TestCase):
         self.assertGreater(
             selected, generic_hover, "选中规则必须在通用 hover 之后输出"
         )
+
+
+class AstrBot430SurfaceTest(unittest.TestCase):
+    def test_zero_blur_overview_and_config_shell_safety(self) -> None:
+        zero = _css({"stats_card_blur": 0})
+        for selector in (".overview-panel", ".system-status-bar"):
+            bodies = _rules_bodies(zero, selector)
+            self.assertTrue(
+                any(
+                    "background: rgba(var(--v-theme-surface)" in body
+                    and "backdrop-filter: none !important;" in body
+                    for body in bodies
+                )
+            )
+        for body in _rules_bodies(_css(), ".config-workspace-shell"):
+            for prop in ("backdrop-filter", "transform", "contain"):
+                self.assertNotIn(prop, body)
 
 
 class CssIntegrityTest(unittest.TestCase):

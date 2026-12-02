@@ -19,6 +19,7 @@ from palette.page_glass_theme import build_page_glass_css  # noqa: E402
 from palette.theme import build_theme_css  # noqa: E402
 
 _TINT = "rgba(var(--v-theme-surface), var(--astrbot-palette-surface-opacity, 0))"
+_MENU_RADIUS = "border-radius: var(--astrbot-radius-menu, 14px) !important;"
 
 
 def _css(blur: int = 14, opacity: float = 0.35) -> str:
@@ -341,12 +342,12 @@ class OverlayGlassTest(unittest.TestCase):
             for fragment in self.SURFACES:
                 bodies = _bodies(css, fragment)
                 self.assertTrue(
-                    any("border-radius: 14px !important;" in b for b in bodies),
+                    any(_MENU_RADIUS in b for b in bodies),
                     fragment,
                 )
             # 容器自带 overflow: hidden，必须一起改圆角，否则内部圆角会被裁成直角。
             shells = _bodies(css, ".v-menu > .v-overlay__content:has(")
-            self.assertTrue(any("border-radius: 14px !important;" in b for b in shells))
+            self.assertTrue(any(_MENU_RADIUS in b for b in shells))
             for selectors, _ in _rules(css):
                 for selector in selectors:
                     if ".v-overlay__content:has(" in selector:
@@ -374,7 +375,7 @@ class OverlayGlassTest(unittest.TestCase):
         for child in (".v-list", ".v-card", ".v-sheet"):
             self.assertTrue(
                 any(
-                    "border-radius: 14px !important;" in b
+                    _MENU_RADIUS in b
                     for b in _bodies(
                         css,
                         f".v-menu > .v-overlay__content:has(> {child})"

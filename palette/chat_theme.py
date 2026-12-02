@@ -1,6 +1,43 @@
-"""ChatUI 外框与导航控件的透明化规则。"""
+"""ChatUI 外框、工作台与导航控件的透明化规则。"""
 
 from __future__ import annotations
+
+from .glass import backdrop_filter_lines, build_glass_tokens
+
+
+def build_chat_workbench_theme_css(stats_card_blur: int) -> str:
+    blur = max(0, min(40, stats_card_blur))
+    tokens = build_glass_tokens(blur)
+    prefix = "html.astrbot-palette-active #app .v-main .chat-workbench.chat-side-panel"
+    docked = f"{prefix}:not(.expanded)"
+    expanded = f"{prefix}.expanded"
+    floating = [
+        f"  background: {tokens.floating_surface} !important;",
+        f"  background-color: {tokens.floating_surface} !important;",
+        "  border-color: transparent !important;",
+        "  box-shadow: none !important;",
+        *backdrop_filter_lines(blur),
+    ]
+    return "\n".join(
+        [
+            f"{docked} {{",
+            "  background: transparent !important;",
+            "  background-color: transparent !important;",
+            "  backdrop-filter: none !important;",
+            "  -webkit-backdrop-filter: none !important;",
+            "}",
+            "",
+            f"{expanded} {{",
+            *floating,
+            "}",
+            "",
+            "@media (max-width: 959.98px) {",
+            f"  {docked} {{",
+            *[f"  {line}" for line in floating],
+            "  }",
+            "}",
+        ]
+    )
 
 
 def build_chat_theme_css() -> str:
@@ -18,6 +55,10 @@ def build_chat_theme_css() -> str:
         f"{prefix} .top-header.chat-mode-header "
         ":is(.chat-action-btn, .chat-mobile-sidebar-toggle)"
     )
+    chat_navigation = (
+        f"{chat_app} > .v-application__wrap > "
+        ".leftSidebar:not(.v-navigation-drawer--temporary)"
+    )
     return "\n".join(
         [
             # 当前 Chat 路由的共同祖先铺底；路由切换后规则自动失配。
@@ -33,6 +74,13 @@ def build_chat_theme_css() -> str:
             f"{prefix} .v-main .chat-ui .message-list-root,",
             f"{prefix} .v-main .chat-ui .composer-shell,",
             f"{prefix} .v-main .chat-ui .project-composer-shell {{",
+            "  background: transparent !important;",
+            "  background-color: transparent !important;",
+            "}",
+            "",
+            # 4.30 侧栏聊天导航与聊天列表并排，共用 Chat 根节点的一次染色。
+            f"{chat_navigation},",
+            f"{chat_navigation} .v-list {{",
             "  background: transparent !important;",
             "  background-color: transparent !important;",
             "}",

@@ -1,4 +1,4 @@
-"""定时轮换后端配置与 random-select 接口回归测试。
+"""后端配置、random-select 接口与 Token 统计回归测试。
 
 stub `astrbot.api.star` / `astrbot.api.web` / `astrbot.core.utils.astrbot_path`
 后以包形式导入 `astrbot_plugin_palette.main`；stub 路径函数读取可变单元，
@@ -13,8 +13,13 @@ import sys
 import tempfile
 import types
 import unittest
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
+
+from sqlalchemy import Column, DateTime, Integer, MetaData, String, Table, union_all
+from sqlmodel import Session, create_engine, select as sql_select
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT.parent))
@@ -416,6 +421,61 @@ class MobileSidebarGlassConfigTest(PalettePluginTestCase):
         self.assertEqual(normalized["stats_card_blur"], 7)
         self.assertEqual(normalized["mobile_sidebar_glass"], 0)
         self.assertIn("background_images", normalized)
+
+
+class TokenStatsTest(PalettePluginTestCase):
+    def test_chat_usage_and_legacy_fallback_share_row_aggregation(self) -> None:
+        def columns():
+            return (
+                Column("created_at", DateTime),
+                Column("provider_id", String),
+                Column("provider_model", String, default="model"),
+                Column("token_input_other", Integer, default=0),
+                Column("token_input_cached", Integer, default=0),
+                Column("token_output", Integer, default=0),
+            )
+
+        metadata = MetaData()
+        provider = Table("provider_stats", metadata, *columns(), Column("agent_type", String, default="internal"))
+        request = Table("chat_request_stats", metadata, *columns())
+        engine = create_engine("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
+        metadata.create_all(engine)
+        now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+        with Session(engine) as session:
+            for row in (
+                {"created_at": now, "provider_id": "old", "token_input_other": 2, "token_output": 4},
+                {"created_at": now, "provider_id": "external", "agent_type": "external", "token_input_other": 100},
+                {"created_at": now - timedelta(days=2), "provider_id": "expired", "token_input_other": 100},
+            ):
+                session.execute(provider.insert(), row)
+            session.execute(request.insert(), [{"created_at": now, "provider_id": "new", "token_input_other": 3, "token_input_cached": 5, "token_output": 7}])
+            session.commit()
+            async def execute(statement):
+                return session.execute(statement)
+
+            @asynccontextmanager
+            async def get_db():
+                yield types.SimpleNamespace(execute=execute)
+
+            plugin = self._make_plugin({}, context=types.SimpleNamespace(register_web_api=lambda *a, **k: None, get_db=lambda: types.SimpleNamespace(get_db=get_db)))
+            po = types.ModuleType("astrbot.core.db.po")
+            po.ProviderStat = types.SimpleNamespace(**{c.name: c for c in provider.c})
+            modules = _build_stub_modules()
+            modules.update({"astrbot.core.db": types.ModuleType("astrbot.core.db"), "astrbot.core.db.po": po})
+            names = ("created_at", "provider_id", "provider_model", "token_input_other", "token_input_cached", "token_output")
+            usage = types.ModuleType("astrbot.core.db.chat_usage")
+            usage.chat_usage = union_all(
+                sql_select(*(request.c[name] for name in names)),
+                sql_select(*(provider.c[name] for name in names)).where(provider.c.agent_type == "internal"),
+            ).subquery("chat_usage")
+            for enabled, expected in ((False, (1, 2, 0, 4)), (True, (2, 5, 5, 11))):
+                if enabled:
+                    modules["astrbot.core.db.chat_usage"] = usage
+                with mock.patch.dict(sys.modules, modules):
+                    stats = asyncio.run(plugin._build_token_stats(1))
+                keys = ("calls", "input_tokens", "cached_tokens", "output_tokens")
+                self.assertEqual(tuple(stats["totals"][key] for key in keys), expected)
 
 
 class DesktopUiExtensionApiTest(PalettePluginTestCase):

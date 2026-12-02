@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from palette.chat_theme import build_chat_theme_css
+from palette.chat_theme import build_chat_theme_css, build_chat_workbench_theme_css
 from palette.theme import build_theme_css
 
 
@@ -56,6 +56,16 @@ class ChatFrameTest(unittest.TestCase):
         self.assertIn("rgba(var(--v-theme-on-surface), 0.08)", css)
         for blur in (0, 14, 40):
             self.assertIn(css, build_theme_css({"stats_card_blur": blur}))
+
+    def test_v430_workbench_surface_boundaries(self) -> None:
+        for blur, marker in ((0, "0.78 +"), (14, "blur(14px)")):
+            css = build_chat_workbench_theme_css(blur)
+            docked = css.split("{", 1)[1].split("}", 1)[0]
+            expanded = css.split(".expanded {", 1)[1].split("}", 1)[0]
+            media = css.split("@media (max-width: 959.98px)", 1)[1]
+            self.assertIn("background: transparent !important;", docked)
+            self.assertIn(marker, expanded)
+            self.assertIn(marker, media)
 
     def test_content_and_native_geometry_are_not_overridden(self) -> None:
         css = build_chat_theme_css()

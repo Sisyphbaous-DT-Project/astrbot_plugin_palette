@@ -27,7 +27,12 @@ _REGULAR_CARD = (
     " .v-card:has(> .v-card-title.text-h3.pa-4.pb-0.pl-6)"
 )
 _WEBKIT_GUARD = "@supports not selector(::-webkit-scrollbar)"
-_THIN_AREAS = (".attachments-preview", ".sent-attachments", ".source-dialog__body")
+_THIN_AREAS = (
+    ".attachments-preview",
+    ".sent-attachments",
+    ".source-dialog__body",
+    ".provider-config-body",
+)
 
 
 def _css(blur: int = 14, opacity: float = 0.35) -> str:
@@ -177,8 +182,9 @@ class ScrollbarColorScopeTest(unittest.TestCase):
         block = _block(css, _WEBKIT_GUARD)
         self.assertIn("html.astrbot-palette-active *", block)
         self.assertIn(
-            "scrollbar-color: var(--astrbot-scrollbar-thumb) transparent", block
+            "scrollbar-color: rgba(var(--v-theme-primary), calc((0.42 +", block
         )
+        self.assertIn("* var(--astrbot-scrollbar-opacity, 1))", block)
 
         # 去掉火狐专用块后，只剩上游设了 thin 的区域还带颜色。
         outside = css.replace(block, "")
@@ -204,6 +210,19 @@ class ScrollbarColorScopeTest(unittest.TestCase):
             if "html.astrbot-palette-active *::-webkit-scrollbar-thumb" in sels
         ]
         self.assertIn("border-radius: 999px !important;", thumbs[0])
+        self.assertIn("* var(--astrbot-scrollbar-opacity, 1)", thumbs[0])
+        self.assertIn(
+            "rgba(255, 255, 255, calc(0.16 * var(--astrbot-scrollbar-opacity, 1)))",
+            thumbs[0],
+        )
+        roots = [
+            body
+            for sels, body in _rules(css)
+            if sels == ["html.astrbot-palette-active"]
+            and "--astrbot-scrollbar-thumb:" in body
+        ]
+        self.assertEqual(len(roots), 1)
+        self.assertNotIn("--astrbot-scrollbar-opacity", roots[0])
 
     def test_plugin_never_widens_or_thins_scrollbars(self) -> None:
         # 任何非 auto 的 scrollbar-width 都会让 Chromium 忽略 webkit 样式，
