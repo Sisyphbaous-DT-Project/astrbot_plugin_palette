@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from sqlmodel import col, select
 
+from astrbot.api import logger
 from astrbot.api.star import Context, Star, register
 from astrbot.api.web import (
     error_response,
@@ -63,13 +64,6 @@ from .palette.uploads import (
     UploadManager,
 )
 
-try:
-    from astrbot.api import logger as _logger
-except Exception:  # 测试环境 stub 不含 logger 时回退标准日志。
-    import logging
-
-    _logger = logging.getLogger(PLUGIN_NAME)
-
 BACKGROUND_ORIENTATIONS = {"landscape", "portrait"}
 BACKGROUND_POOLS = {"legacy", *BACKGROUND_ORIENTATIONS}
 
@@ -107,7 +101,7 @@ class PalettePlugin(Star):
             ),
         )
         for note in self._uploads.recover():
-            _logger.warning(f"[{PLUGIN_NAME}] {note}")
+            logger.warning(f"[{PLUGIN_NAME}] {note}")
 
         context.register_web_api(
             f"{ROUTE_PREFIX}/status",

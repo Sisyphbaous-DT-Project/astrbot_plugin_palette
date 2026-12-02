@@ -58,6 +58,10 @@ def _stream_response(body, *, content_type=None, headers=None):
 def _build_stub_modules() -> dict[str, types.ModuleType]:
     modules = {name: types.ModuleType(name) for name in _STUBBED_MODULES}
 
+    modules["astrbot.api"].logger = types.SimpleNamespace(
+        warning=lambda *args, **kwargs: None,
+    )
+
     star = modules["astrbot.api.star"]
 
     class _Context:  # noqa: D401 - 仅占位
