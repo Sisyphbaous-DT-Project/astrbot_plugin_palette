@@ -11,7 +11,7 @@ from .glass import NOT_COLORED, build_glass_tokens
 from .glass import backdrop_filter_lines as _backdrop_filter_lines
 from .overlay_theme import build_overlay_css
 from .overview_theme import build_overview_theme_css
-from .page_glass_theme import build_page_glass_css
+from .page_glass_theme import build_conversation_sheet_css, build_page_glass_css
 from .selector_dialog_theme import build_selector_dialog_css
 from .trace_theme import build_trace_css
 
@@ -230,6 +230,8 @@ def build_theme_css(config: dict[str, Any]) -> str:
             _astrbot_update_dialog_surface_css(),
             "",
             build_page_glass_css(stats_card_blur),
+            "",
+            build_conversation_sheet_css(mobile_sidebar_glass),
             "",
             build_overview_theme_css(stats_card_blur),
             "",

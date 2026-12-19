@@ -1,8 +1,8 @@
-"""AstrBot 4.29 各业务页卡片的毛玻璃规则。
+"""业务页卡片与窄屏对话浮层的毛玻璃规则。
 
 这些页面此前只由通用规则按界面透明度染色，没有背景模糊。这里把每页最外层的
 卡片当作玻璃载体，内层嵌套的卡片、表格恢复透明，避免模糊和底色叠两层。
-毛玻璃强度为 0 时不输出任何规则，页面保持原有的纯染色表现。
+常驻卡片在界面毛玻璃为 0 时保持原有的纯染色表现，窄屏浮层独立控制。
 """
 
 from __future__ import annotations
@@ -31,6 +31,32 @@ def _table_parts(root: str) -> list[str]:
         f"{root} .v-table__wrapper > table > tbody > tr",
         f"{root} .v-table__wrapper > table > tbody > tr > td",
     ]
+
+
+def build_conversation_sheet_css(mobile_sidebar_glass: int) -> str:
+    """对话页在 800px 及以下将筛选和预览从并排卡片改为浮层。"""
+    blur = max(0, min(40, mobile_sidebar_glass))
+    tokens = build_glass_tokens(blur)
+    card = f"{_MAIN} .conversation-workspace .workspace-card"
+    return "\n".join(
+        [
+            "@media (max-width: 800px) {",
+            f"  {card}.filter-panel,",
+            f"  {card}.preview-panel {{",
+            f"    background: {tokens.floating_surface} !important;",
+            f"    border-color: {tokens.floating_border} !important;",
+            f"    box-shadow: {tokens.floating_shadow} !important;",
+            *(f"  {line}" for line in backdrop_filter_lines(blur)),
+            "  }",
+            # 短屏上筛选项会滚到吸底的「完成」按钮下方。利用上游 12px 顶部
+            # 内边距渐入遮挡，避免在玻璃内部再叠一层滤镜。
+            f"  {card}.filter-panel > .mobile-filter-footer {{",
+            "    background: linear-gradient(transparent, "
+            "rgba(var(--v-theme-surface), 0.98) 12px) !important;",
+            "  }",
+            "}",
+        ]
+    )
 
 
 def build_page_glass_css(stats_card_blur: int) -> str:

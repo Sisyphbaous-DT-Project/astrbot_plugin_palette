@@ -523,6 +523,27 @@ class AstrBot428SurfaceTest(unittest.TestCase):
             any("background: transparent !important;" in body for body in bodies)
         )
 
+    def test_mobile_conversation_sheets_use_sidebar_glass(self) -> None:
+        for config, effect, opacity in (
+            ({"stats_card_blur": 0}, "blur(18px)", "0.54"),
+            ({"mobile_sidebar_glass": 9, "stats_card_blur": 40}, "blur(9px)", "0.54"),
+            ({"mobile_sidebar_glass": 0}, "none", "0.78"),
+        ):
+            with self.subTest(config=config):
+                css = _css(config)
+                block = _media_block(css, "@media (max-width: 800px)", ".filter-panel")
+                self.assertNotIn(".conversation-panel", block)
+                for panel in ("filter-panel", "preview-panel"):
+                    selector = f".conversation-workspace .workspace-card.{panel}"
+                    [body] = _rules_bodies(block, selector)
+                    self.assertNotIn(selector, css.replace(block, ""))
+                    self.assertIn(f"calc({opacity} + ", body)
+                    for prop in ("backdrop-filter", "-webkit-backdrop-filter"):
+                        self.assertIn(f" {prop}: {effect}", body)
+                [footer] = _rules_bodies(block, ".mobile-filter-footer")
+                self.assertIn("linear-gradient(", footer)
+                self.assertNotIn("backdrop-filter", footer)
+
     # 分组卡片规则是否压过 _surface_css 全局 v-card 复位，不在此处用
     # 自制特异度算法断言，由浏览器 getComputedStyle 验收兜底。
 
